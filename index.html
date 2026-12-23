@@ -1,112 +1,55 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="sv">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Min tidslinje</title>
-
-  <link rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/frappe-gantt/dist/frappe-gantt.css">
-  <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Planering</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/1.2.0/frappe-gantt.css">
+  <style>
+    :root { --bg:#f3f6f5; --text:#17302b; --accent:#1f6f5f; color-scheme: light; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#10201c; --text:#e4efec; --accent:#6fc5b0; color-scheme: dark; }
+    }
+    body { margin:0; padding:1.5rem; background:var(--bg); color:var(--text); font-family:system-ui, sans-serif; }
+    h1 { margin:0 0 1rem; font-size:1.6rem; }
+    nav { display:flex; gap:.5rem; margin-bottom:1rem; }
+    button { font:inherit; padding:.4rem .9rem; border:1px solid var(--accent); border-radius:4px; background:transparent; color:var(--text); cursor:pointer; }
+    button[aria-pressed="true"] { background:var(--accent); color:var(--bg); }
+    /* Själva schemat har alltid ljus bakgrund, som biblioteket är byggt för */
+    #gantt { background:#fff; color:#17302b; color-scheme:light; border-radius:6px; overflow:auto; }
+  </style>
 </head>
-
 <body>
-  <main class="container">
+  <h1>Planering 2027</h1>
+  <nav>
+    <button data-view="Day" aria-pressed="false">Dag</button>
+    <button data-view="Week" aria-pressed="true">Vecka</button>
+    <button data-view="Month" aria-pressed="false">Månad</button>
+  </nav>
+  <div id="gantt"></div>
 
-    <header class="page-header">
-      <h1>Min tidslinje</h1>
-      <p>Skapa och hantera dina egna tidslinjer.</p>
-    </header>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/1.2.0/frappe-gantt.umd.min.js"></script>
+  <script>
+    // Ändra här: en rad per aktivitet. Datum skrivs ÅÅÅÅ-MM-DD.
+    // "dependencies" är id på den aktivitet som måste bli klar först.
+    const tasks = [
+      { id: "behov",    name: "Behovsinventering", start: "2027-01-11", end: "2027-01-22", progress: 30 },
+      { id: "offert",   name: "Offertförfrågan",   start: "2027-01-25", end: "2027-02-12", progress: 0, dependencies: "behov" },
+      { id: "bestall",  name: "Beställning",       start: "2027-02-15", end: "2027-02-19", progress: 0, dependencies: "offert" },
+      { id: "leverans", name: "Leverans och kontroll", start: "2027-03-15", end: "2027-03-26", progress: 0, dependencies: "bestall" }
+    ];
 
-    <section class="panel timeline-controls">
-      <div class="field">
-        <label for="timelineSelect">Välj tidslinje</label>
-        <select id="timelineSelect" onchange="switchTimeline(this.value)"></select>
-      </div>
-      <button type="button" onclick="createTimeline()">Ny tidslinje</button>
-    </section>
+    const gantt = new Gantt("#gantt", tasks, {
+      view_mode: "Week",
+      language: "sv",
+      today_button: false
+    });
 
-    <section class="panel">
-      <div class="section-heading">
-        <h2>Aktiviteter</h2>
-        <button type="button" class="primary-button" onclick="openForm()">
-          + Lägg till aktivitet
-        </button>
-      </div>
-      <div id="taskList" class="task-list"></div>
-    </section>
-
-    <section id="taskFormContainer" class="panel form-panel" hidden>
-      <h2 id="taskFormHeading">Ny aktivitet</h2>
-
-      <form id="taskForm" onsubmit="event.preventDefault(); saveTask();">
-        <div class="field">
-          <label for="taskName">Aktivitetens namn</label>
-          <input id="taskName" type="text" placeholder="Exempelvis Planering" required>
-        </div>
-
-        <div class="date-fields">
-          <div class="field">
-            <label for="taskStart">Startdatum</label>
-            <input id="taskStart" type="date" required>
-          </div>
-
-          <div class="field">
-            <label for="taskEnd">Slutdatum</label>
-            <input id="taskEnd" type="date" required>
-          </div>
-        </div>
-
-        <div class="field">
-          <label>Aktivitetsfärg</label>
-          <div id="colorPalette" class="color-palette"></div>
-
-          <div class="custom-color-row">
-            <button type="button" class="text-button" onclick="openCustomColor()">
-              Egen färg
-            </button>
-            <input id="taskColor" type="color" value="#4472C4"
-              aria-label="Välj egen färg" oninput="selectCustomColor(this.value)">
-          </div>
-        </div>
-
-        <div class="form-actions">
-          <button type="submit" class="primary-button">Spara aktivitet</button>
-          <button type="button" onclick="closeForm()">Avbryt</button>
-        </div>
-      </form>
-    </section>
-
-    <section class="panel">
-      <div class="section-heading">
-        <h2>Tidslinje</h2>
-        <div class="toolbar">
-          <button type="button" onclick="changeView('Month')">Månad</button>
-          <button type="button" onclick="changeView('Year')">År</button>
-          <button type="button" onclick="exportSVG()">Exportera SVG</button>
-          <button type="button" onclick="exportPNG()">Exportera PNG</button>
-        </div>
-      </div>
-
-      <div id="timeline"></div>
-    </section>
-
-    <section class="panel">
-      <h2>Säkerhetskopiering</h2>
-      <div class="backup-actions">
-        <button type="button" onclick="exportJSON()">Exportera tidslinje (JSON)</button>
-        <label class="file-button">
-          Importera tidslinje (JSON)
-          <input type="file" accept=".json,application/json"
-            onchange="importJSON(event)">
-        </label>
-      </div>
-    </section>
-
-  </main>
-
-  <script src="https://cdn.jsdelivr.net/npm/frappe-gantt/dist/frappe-gantt.umd.js"></script>
-  <script src="script.js"></script>
+    const buttons = document.querySelectorAll("button[data-view]");
+    buttons.forEach(button => button.addEventListener("click", () => {
+      gantt.change_view_mode(button.dataset.view);
+      buttons.forEach(b => b.setAttribute("aria-pressed", b === button));
+    }));
+  </script>
 </body>
 </html>
