@@ -4,93 +4,109 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
   <title>Min tidslinje</title>
 
   <link rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/frappe-gantt/dist/frappe-gantt.css">
-
   <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
   <main class="container">
 
-    <header>
+    <header class="page-header">
       <h1>Min tidslinje</h1>
       <p>Skapa och hantera dina egna tidslinjer.</p>
     </header>
 
-    <section class="panel">
-      <label for="timelineSelect">Välj tidslinje</label>
-
-      <select id="timelineSelect"
-        onchange="switchTimeline(this.value)">
-      </select>
-
-      <button onclick="createTimeline()">
-        Ny tidslinje
-      </button>
+    <section class="panel timeline-controls">
+      <div class="field">
+        <label for="timelineSelect">Välj tidslinje</label>
+        <select id="timelineSelect" onchange="switchTimeline(this.value)"></select>
+      </div>
+      <button type="button" onclick="createTimeline()">Ny tidslinje</button>
     </section>
 
     <section class="panel">
-      <h2>Aktiviteter</h2>
-
-      <button onclick="openForm()">
-        + Lägg till aktivitet
-      </button>
-
-      <div id="taskList"></div>
+      <div class="section-heading">
+        <h2>Aktiviteter</h2>
+        <button type="button" class="primary-button" onclick="openForm()">
+          + Lägg till aktivitet
+        </button>
+      </div>
+      <div id="taskList" class="task-list"></div>
     </section>
 
-    <section id="taskFormContainer" class="panel" hidden>
+    <section id="taskFormContainer" class="panel form-panel" hidden>
       <h2 id="taskFormHeading">Ny aktivitet</h2>
 
       <form id="taskForm" onsubmit="event.preventDefault(); saveTask();">
+        <div class="field">
+          <label for="taskName">Aktivitetens namn</label>
+          <input id="taskName" type="text" placeholder="Exempelvis Planering" required>
+        </div>
 
-        <label for="taskName">Aktivitetens namn</label>
-        <input id="taskName" type="text" required>
+        <div class="date-fields">
+          <div class="field">
+            <label for="taskStart">Startdatum</label>
+            <input id="taskStart" type="date" required>
+          </div>
 
-        <label for="taskStart">Startdatum</label>
-        <input id="taskStart" type="date" required>
+          <div class="field">
+            <label for="taskEnd">Slutdatum</label>
+            <input id="taskEnd" type="date" required>
+          </div>
+        </div>
 
-        <label for="taskEnd">Slutdatum</label>
-        <input id="taskEnd" type="date" required>
+        <div class="field">
+          <label>Aktivitetsfärg</label>
+          <div id="colorPalette" class="color-palette"></div>
 
-        <label for="taskColor">Färg</label>
-        <input id="taskColor" type="color" value="#4A90E2">
+          <div class="custom-color-row">
+            <button type="button" class="text-button" onclick="openCustomColor()">
+              Egen färg
+            </button>
+            <input id="taskColor" type="color" value="#4472C4"
+              aria-label="Välj egen färg" oninput="selectCustomColor(this.value)">
+          </div>
+        </div>
 
-        <button type="submit">Spara aktivitet</button>
-        <button type="button" onclick="closeForm()">Avbryt</button>
-
+        <div class="form-actions">
+          <button type="submit" class="primary-button">Spara aktivitet</button>
+          <button type="button" onclick="closeForm()">Avbryt</button>
+        </div>
       </form>
     </section>
 
     <section class="panel">
-      <h2>Tidslinje</h2>
-
-      <div class="toolbar">
-        <button onclick="changeView('Month')">Månad</button>
-        <button onclick="changeView('Year')">År</button>
-        <button onclick="exportSVG()">Exportera SVG</button>
-        <button onclick="exportPNG()">Exportera PNG</button>
-        <button onclick="exportJSON()">Säkerhetskopiera</button>
+      <div class="section-heading">
+        <h2>Tidslinje</h2>
+        <div class="toolbar">
+          <button type="button" onclick="changeView('Month')">Månad</button>
+          <button type="button" onclick="changeView('Year')">År</button>
+          <button type="button" onclick="exportSVG()">Exportera SVG</button>
+          <button type="button" onclick="exportPNG()">Exportera PNG</button>
+        </div>
       </div>
 
       <div id="timeline"></div>
     </section>
 
     <section class="panel">
-      <h2>Importera tidslinje</h2>
-      <input type="file"
-        accept=".json,application/json"
-        onchange="importJSON(event)">
+      <h2>Säkerhetskopiering</h2>
+      <div class="backup-actions">
+        <button type="button" onclick="exportJSON()">Exportera tidslinje (JSON)</button>
+        <label class="file-button">
+          Importera tidslinje (JSON)
+          <input type="file" accept=".json,application/json"
+            onchange="importJSON(event)">
+        </label>
+      </div>
     </section>
 
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/frappe-gantt/dist/frappe-gantt.umd.js"></script>
   <script src="script.js"></script>
-
 </body>
 </html>
