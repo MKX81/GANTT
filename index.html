@@ -1,1 +1,96 @@
-<h1>Min tidslinje</h1>
+
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Min tidslinje</title>
+
+  <link rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/frappe-gantt/dist/frappe-gantt.css">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <main class="container">
+
+    <header>
+      <h1>Min tidslinje</h1>
+      <p>Skapa och hantera dina egna tidslinjer.</p>
+    </header>
+
+    <section class="panel">
+      <label for="timelineSelect">Välj tidslinje</label>
+
+      <select id="timelineSelect"
+        onchange="switchTimeline(this.value)">
+      </select>
+
+      <button onclick="createTimeline()">
+        Ny tidslinje
+      </button>
+    </section>
+
+    <section class="panel">
+      <h2>Aktiviteter</h2>
+
+      <button onclick="openForm()">
+        + Lägg till aktivitet
+      </button>
+
+      <div id="taskList"></div>
+    </section>
+
+    <section id="taskFormContainer" class="panel" hidden>
+      <h2 id="taskFormHeading">Ny aktivitet</h2>
+
+      <form id="taskForm" onsubmit="event.preventDefault(); saveTask();">
+
+        <label for="taskName">Aktivitetens namn</label>
+        <input id="taskName" type="text" required>
+
+        <label for="taskStart">Startdatum</label>
+        <input id="taskStart" type="date" required>
+
+        <label for="taskEnd">Slutdatum</label>
+        <input id="taskEnd" type="date" required>
+
+        <label for="taskColor">Färg</label>
+        <input id="taskColor" type="color" value="#4A90E2">
+
+        <button type="submit">Spara aktivitet</button>
+        <button type="button" onclick="closeForm()">Avbryt</button>
+
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Tidslinje</h2>
+
+      <div class="toolbar">
+        <button onclick="changeView('Month')">Månad</button>
+        <button onclick="changeView('Year')">År</button>
+        <button onclick="exportSVG()">Exportera SVG</button>
+        <button onclick="exportPNG()">Exportera PNG</button>
+        <button onclick="exportJSON()">Säkerhetskopiera</button>
+      </div>
+
+      <div id="timeline"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Importera tidslinje</h2>
+      <input type="file"
+        accept=".json,application/json"
+        onchange="importJSON(event)">
+    </section>
+
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/frappe-gantt/dist/frappe-gantt.umd.js"></script>
+  <script src="script.js"></script>
+
+</body>
+</html>
