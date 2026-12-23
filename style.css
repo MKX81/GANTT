@@ -1,1 +1,15 @@
+.gantt .bar {
+  cursor: pointer;
+}
 
+.gantt .bar-label {
+  font-size: 12px;
+}
+
+.gantt .grid-header {
+  fill: #f0f3f6;
+}
+
+.gantt .today-highlight {
+  fill: #fff3d6;
+}
