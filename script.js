@@ -1,12 +1,23 @@
 
 const STORAGE_KEY = "min-tidslinje-data";
 
+const paletteColors = [
+  "#4472C4",
+  "#70AD47",
+  "#ED7D31",
+  "#A5A5A5",
+  "#FFC000",
+  "#5B9BD5",
+  "#8064A2",
+  "#C0504D"
+];
+
 let timelines = {};
 let currentTimeline = "Min tidslinje";
 let gantt = null;
 let editingTaskId = null;
+let selectedColor = paletteColors[0];
 
-// Exempelaktiviteter som visas första gången
 const exampleTasks = [
   {
     id: "task-1",
@@ -31,10 +42,10 @@ const exampleTasks = [
   }
 ];
 
-const defaultColors = {
-  "task-1": "#4A90E2",
-  "task-2": "#27AE60",
-  "task-3": "#E67E22"
+const exampleColors = {
+  "task-1": "#4472C4",
+  "task-2": "#70AD47",
+  "task-3": "#ED7D31"
 };
 
 // --------------------------------------------------
@@ -49,7 +60,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // --------------------------------------------------
-// DATA OCH SPARNING
+// SPARA OCH LADDA DATA
 // --------------------------------------------------
 
 function loadData() {
@@ -67,7 +78,7 @@ function loadData() {
     timelines = {
       "Min tidslinje": {
         tasks: exampleTasks,
-        colors: defaultColors
+        colors: exampleColors
       }
     };
     saveData();
@@ -76,6 +87,12 @@ function loadData() {
   if (!timelines[currentTimeline]) {
     currentTimeline = Object.keys(timelines)[0];
   }
+
+  // Säkerställ att alla tidslinjer har både aktiviteter och färger.
+  Object.values(timelines).forEach(data => {
+    data.tasks ||= [];
+    data.colors ||= {};
+  });
 }
 
 function saveData() {
@@ -87,7 +104,7 @@ function getCurrentData() {
 }
 
 // --------------------------------------------------
-// TIDSLINJER
+// HANTERA TIDSLINJER
 // --------------------------------------------------
 
 function updateTimelineSelector() {
@@ -135,6 +152,7 @@ function switchTimeline(name) {
   if (!timelines[name]) return;
 
   currentTimeline = name;
+  closeForm();
 
   updateTimelineSelector();
   renderTaskList();
@@ -142,7 +160,55 @@ function switchTimeline(name) {
 }
 
 // --------------------------------------------------
-// AKTIVITETER
+// FÄRGPALETT
+// --------------------------------------------------
+
+function renderColorPalette() {
+  const palette = document.getElementById("colorPalette");
+  if (!palette) return;
+
+  palette.innerHTML = "";
+
+  paletteColors.forEach(color => {
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.className = "color-option";
+    button.style.backgroundColor = color;
+    button.title = color;
+    button.setAttribute("aria-label", "Välj färgen " + color);
+    button.setAttribute("aria-pressed", String(selectedColor === color));
+
+    if (selectedColor === color) {
+      button.classList.add("selected");
+    }
+
+    button.addEventListener("click", () => selectColor(color));
+
+    palette.appendChild(button);
+  });
+}
+
+function selectColor(color) {
+  selectedColor = color;
+
+  const colorInput = document.getElementById("taskColor");
+  if (colorInput) colorInput.value = color;
+
+  renderColorPalette();
+}
+
+function openCustomColor() {
+  document.getElementById("taskColor")?.click();
+}
+
+function selectCustomColor(color) {
+  selectedColor = color;
+  renderColorPalette();
+}
+
+// --------------------------------------------------
+// SKAPA OCH REDIGERA AKTIVITETER
 // --------------------------------------------------
 
 function openForm(taskId = null) {
@@ -161,15 +227,20 @@ function openForm(taskId = null) {
   document.getElementById("taskName").value = task?.name || "";
   document.getElementById("taskStart").value = task?.start || "";
   document.getElementById("taskEnd").value = task?.end || "";
-  document.getElementById("taskColor").value =
-    task ? getCurrentData().colors[task.id] || "#4A90E2" : "#4A90E2";
 
-  const heading = document.getElementById("taskFormHeading");
-  if (heading) {
-    heading.textContent = task ? "Redigera aktivitet" : "Ny aktivitet";
-  }
+  selectedColor = task
+    ? getCurrentData().colors[task.id] || paletteColors[0]
+    : paletteColors[0];
 
+  document.getElementById("taskColor").value = selectedColor;
+
+  document.getElementById("taskFormHeading").textContent =
+    task ? "Redigera aktivitet" : "Ny aktivitet";
+
+  renderColorPalette();
   container.hidden = false;
+
+  document.getElementById("taskName").focus();
 }
 
 function closeForm() {
@@ -183,7 +254,6 @@ function saveTask() {
   const name = document.getElementById("taskName").value.trim();
   const start = document.getElementById("taskStart").value;
   const end = document.getElementById("taskEnd").value;
-  const color = document.getElementById("taskColor").value;
 
   if (!name || !start || !end) {
     alert("Fyll i aktivitetens namn och datum.");
@@ -206,7 +276,7 @@ function saveTask() {
       task.end = end;
     }
 
-    data.colors[editingTaskId] = color;
+    data.colors[editingTaskId] = selectedColor;
   } else {
     const id = "task-" + Date.now();
 
@@ -218,7 +288,7 @@ function saveTask() {
       progress: 0
     });
 
-    data.colors[id] = color;
+    data.colors[id] = selectedColor;
   }
 
   saveData();
@@ -241,7 +311,7 @@ function deleteTask(taskId) {
 }
 
 // --------------------------------------------------
-// LISTA ÖVER AKTIVITETER
+// AKTIVITETSLISTA
 // --------------------------------------------------
 
 function renderTaskList() {
@@ -250,34 +320,49 @@ function renderTaskList() {
 
   list.innerHTML = "";
 
-  getCurrentData().tasks.forEach(task => {
+  const tasks = getCurrentData().tasks;
+
+  if (tasks.length === 0) {
+    list.textContent = "Inga aktiviteter ännu.";
+    return;
+  }
+
+  tasks.forEach(task => {
     const item = document.createElement("div");
     item.className = "task-list-item";
 
-    const color = getCurrentData().colors[task.id] || "#4A90E2";
+    const color = getCurrentData().colors[task.id] || paletteColors[0];
 
     const name = document.createElement("span");
+    name.className = "task-list-name";
     name.textContent = task.name;
     name.style.borderLeft = `5px solid ${color}`;
-    name.style.paddingLeft = "10px";
+
+    const dates = document.createElement("span");
+    dates.className = "task-list-dates";
+    dates.textContent = `${task.start} – ${task.end}`;
+
+    const actions = document.createElement("div");
+    actions.className = "task-list-actions";
 
     const edit = document.createElement("button");
-    edit.textContent = "Redigera";
     edit.type = "button";
+    edit.textContent = "Redigera";
     edit.addEventListener("click", () => openForm(task.id));
 
     const remove = document.createElement("button");
-    remove.textContent = "Ta bort";
     remove.type = "button";
+    remove.textContent = "Ta bort";
     remove.addEventListener("click", () => deleteTask(task.id));
 
-    item.append(name, edit, remove);
+    actions.append(edit, remove);
+    item.append(name, dates, actions);
     list.appendChild(item);
   });
 }
 
 // --------------------------------------------------
-// RITA TIDSLINJEN
+// RITA TIDSLINJEN MED FRAPPE GANTT
 // --------------------------------------------------
 
 function renderTimeline() {
@@ -285,31 +370,31 @@ function renderTimeline() {
   if (!container) return;
 
   container.innerHTML = "";
+  gantt = null;
 
   const tasks = getCurrentData().tasks;
 
   if (tasks.length === 0) {
     container.textContent = "Lägg till en aktivitet för att börja.";
-    gantt = null;
+    return;
+  }
+
+  if (typeof Gantt === "undefined") {
+    container.textContent =
+      "Tidslinjebiblioteket kunde inte laddas. Kontrollera internetanslutningen.";
     return;
   }
 
   const preparedTasks = tasks.map(task => ({
     ...task,
-    custom_class: "task-" + task.id.replace(/[^a-zA-Z0-9_-]/g, "")
+    custom_class: "activity-" + task.id.replace(/[^a-zA-Z0-9_-]/g, "")
   }));
-
-  if (typeof Gantt === "undefined") {
-    container.textContent = "Tidslinjebiblioteket kunde inte laddas. Kontrollera internetanslutningen.";
-    return;
-  }
 
   gantt = new Gantt("#timeline", preparedTasks, {
     view_mode: "Month",
     date_format: "YYYY-MM-DD",
     bar_height: 24,
     padding: 18,
-    language: "en",
 
     on_date_change: (task, start, end) => {
       const original = getCurrentData().tasks.find(t => t.id === task.id);
@@ -344,10 +429,10 @@ function applyTaskColors() {
   if (!gantt) return;
 
   Object.entries(getCurrentData().colors).forEach(([id, color]) => {
-    const safeId = "task-" + id.replace(/[^a-zA-Z0-9_-]/g, "");
+    const safeId = "activity-" + id.replace(/[^a-zA-Z0-9_-]/g, "");
 
     const wrapper = document.querySelector(
-      `#timeline .${CSS.escape(safeId)}`
+      `#timeline .bar-wrapper.${CSS.escape(safeId)}`
     );
 
     const bar = wrapper?.querySelector(".bar");
@@ -359,17 +444,16 @@ function applyTaskColors() {
 }
 
 // --------------------------------------------------
-// VISA OLIKA TIDSPERIODER
+// VYER
 // --------------------------------------------------
 
 function changeView(mode) {
   if (!gantt) return;
-
   gantt.change_view_mode(mode);
 }
 
 // --------------------------------------------------
-// EXPORTERA OCH IMPORTERA JSON
+// JSON-EXPORT OCH IMPORT
 // --------------------------------------------------
 
 function exportJSON() {
@@ -428,7 +512,7 @@ function importJSON(event) {
 }
 
 // --------------------------------------------------
-// EXPORTERA SVG
+// SVG-EXPORT
 // --------------------------------------------------
 
 function exportSVG() {
@@ -440,33 +524,26 @@ function exportSVG() {
   }
 
   const clone = svg.cloneNode(true);
-
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
 
-  const styles = `
-    text { font-family: Arial, sans-serif; }
-    .bar { stroke: none; }
-  `;
-
-  const styleElement = document.createElementNS(
+  const style = document.createElementNS(
     "http://www.w3.org/2000/svg",
     "style"
   );
 
-  styleElement.textContent = styles;
-  clone.insertBefore(styleElement, clone.firstChild);
+  style.textContent = `
+    text { font-family: Arial, sans-serif; }
+  `;
+
+  clone.insertBefore(style, clone.firstChild);
 
   const svgText = new XMLSerializer().serializeToString(clone);
 
-  downloadFile(
-    svgText,
-    "tidslinje.svg",
-    "image/svg+xml"
-  );
+  downloadFile(svgText, "tidslinje.svg", "image/svg+xml");
 }
 
 // --------------------------------------------------
-// EXPORTERA PNG
+// PNG-EXPORT
 // --------------------------------------------------
 
 function exportPNG() {
@@ -481,9 +558,11 @@ function exportPNG() {
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
 
   const svgText = new XMLSerializer().serializeToString(clone);
-  const blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
+  const blob = new Blob([svgText], {
+    type: "image/svg+xml;charset=utf-8"
+  });
 
+  const url = URL.createObjectURL(blob);
   const image = new Image();
 
   image.onload = () => {
@@ -498,6 +577,12 @@ function exportPNG() {
     context.drawImage(image, 0, 0);
 
     canvas.toBlob(png => {
+      if (!png) {
+        alert("Kunde inte skapa PNG-filen.");
+        URL.revokeObjectURL(url);
+        return;
+      }
+
       const pngUrl = URL.createObjectURL(png);
       const link = document.createElement("a");
 
@@ -519,7 +604,7 @@ function exportPNG() {
 }
 
 // --------------------------------------------------
-// GEMMA FIL
+// GEMMA FILER
 // --------------------------------------------------
 
 function downloadFile(content, filename, type) {
