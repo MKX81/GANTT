@@ -11,6 +11,14 @@
     button, input { font:inherit; padding:.3rem .5rem; }
     .scroll { overflow-x:auto; margin-top:1.5rem; }
     th { text-align:left; }
+    :root {
+      --g-header-background:#fff; --g-row-color:#fff; --g-row-border-color:#c7c7c7; --g-border-color:#e0e0e0;
+      --g-tick-color:#d0d0d0; --g-tick-color-thick:#777; --g-bar-color:#cfe5df; --g-bar-border:#1f6f5f;
+      --g-progress-color:#6fb3a2; --g-text-dark:#171717; --g-text-muted:#555; --g-text-light:#fff;
+      --g-arrow-color:#1f2937; --g-today-highlight:#c0392b; --g-handle-color:#37352f;
+      --g-actions-background:#f3f3f3; --g-popup-actions:#ebeff2; --g-weekend-highlight-color:#eee;
+      color-scheme:light;
+    }
   </style>
 </head>
 <body>
@@ -48,8 +56,39 @@
     const copy = () => tasks.map(t => ({ ...t }));
     const day = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 
+    // Veckonummer enligt svensk standard (ISO 8601)
+    const weekNo = date => {
+      const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+      d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+      return Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+    };
+    const month = (d, prev) => !prev || d.getMonth() !== prev.getMonth()
+      ? d.toLocaleDateString("sv-SE", { month: "long", year: "numeric" }) : "";
+    const year = (d, prev) => !prev || d.getFullYear() !== prev.getFullYear() ? String(d.getFullYear()) : "";
+
+    // Låt veckovyns kolumner börja på måndagar
+    const setupDates = Gantt.prototype.setup_gantt_dates;
+    Gantt.prototype.setup_gantt_dates = function (...args) {
+      setupDates.apply(this, args);
+      if (this.config.view_mode.name === "Week") {
+        this.gantt_start.setDate(this.gantt_start.getDate() - (this.gantt_start.getDay() + 6) % 7);
+      }
+    };
+
     const gantt = new Gantt("#gantt", copy(), {
       view_mode: "Week",
+      view_modes: [
+        { name: "Day", padding: "7d", step: "1d", column_width: 45,
+          lower_text: d => String(d.getDate()), upper_text: month,
+          thick_line: d => d.getDay() === 1 },
+        { name: "Week", padding: "1m", step: "7d", column_width: 70,
+          lower_text: d => "v. " + weekNo(d), upper_text: month,
+          thick_line: d => d.getDate() <= 7 },
+        { name: "Month", padding: "2m", step: "1m", column_width: 120,
+          lower_text: d => d.toLocaleDateString("sv-SE", { month: "long" }), upper_text: year },
+        { name: "Year", padding: "2y", step: "1y", column_width: 120,
+          lower_text: d => String(d.getFullYear()), upper_text: () => "" }
+      ],
       language: "sv",
       today_button: false,
       on_date_change: (task, start, end) => update(task.id, { start: day(start), end: day(end) }),
