@@ -28,12 +28,13 @@
     <button data-view="Week">Vecka</button>
     <button data-view="Month">Månad</button>
     <button data-view="Year">År</button>
+    <button id="today">I dag</button>
   </nav>
   <div id="gantt"></div>
 
   <div class="scroll">
     <table>
-      <thead><tr><th>Aktivitet</th><th>Start</th><th>Slut</th><th>Klart %</th><th></th></tr></thead>
+      <thead><tr><th>Aktivitet</th><th>Start</th><th>Slut</th><th>Klart %</th><th>Färg</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
@@ -53,7 +54,14 @@
     } catch (e) {}
 
     const save = () => { try { localStorage.setItem("gantt-tasks", JSON.stringify(tasks)); } catch (e) {} };
-    const copy = () => tasks.map(t => ({ ...t }));
+    const defaultColor = "#cfe5df";
+    // Samma färg men mörkare, för den del som är klar
+    const darker = hex => "#" + hex.slice(1).match(/../g)
+      .map(c => Math.round(parseInt(c, 16) * 0.7).toString(16).padStart(2, "0")).join("");
+    // Beroenden tas bort, så inga pilar ritas
+    const copy = () => tasks.map(({ dependencies, ...t }) => ({
+      ...t, color: t.color || defaultColor, color_progress: darker(t.color || defaultColor)
+    }));
     const day = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 
     // Veckonummer enligt svensk standard (ISO 8601)
@@ -112,10 +120,10 @@
       body.innerHTML = "";
       tasks.forEach(task => {
         const row = body.insertRow();
-        [["name", "text"], ["start", "date"], ["end", "date"], ["progress", "number"]].forEach(([key, type]) => {
+        [["name", "text"], ["start", "date"], ["end", "date"], ["progress", "number"], ["color", "color"]].forEach(([key, type]) => {
           const input = document.createElement("input");
           input.type = type;
-          input.value = task[key];
+          input.value = key === "color" ? task.color || defaultColor : task[key];
           input.setAttribute("aria-label", key);
           if (type === "number") { input.min = 0; input.max = 100; }
           input.onchange = () => {
@@ -146,6 +154,8 @@
       redraw();
     };
     document.querySelectorAll("button[data-view]").forEach(b => b.onclick = () => gantt.change_view_mode(b.dataset.view));
+
+    document.getElementById("today").onclick = () => gantt.set_scroll_position("today");
 
     drawTable();
   </script>
