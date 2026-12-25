@@ -6,50 +6,108 @@
   <title>Planering</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/1.2.0/frappe-gantt.css">
   <style>
-    :root { --bg:#f3f6f5; --text:#17302b; --accent:#1f6f5f; color-scheme: light; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#10201c; --text:#e4efec; --accent:#6fc5b0; color-scheme: dark; }
-    }
-    body { margin:0; padding:1.5rem; background:var(--bg); color:var(--text); font-family:system-ui, sans-serif; }
-    h1 { margin:0 0 1rem; font-size:1.6rem; }
+    body { margin:0; padding:1.5rem; font-family:system-ui, sans-serif; background:#fff; color:#17302b; }
     nav { display:flex; gap:.5rem; margin-bottom:1rem; }
-    button { font:inherit; padding:.4rem .9rem; border:1px solid var(--accent); border-radius:4px; background:transparent; color:var(--text); cursor:pointer; }
-    button[aria-pressed="true"] { background:var(--accent); color:var(--bg); }
-    /* Själva schemat har alltid ljus bakgrund, som biblioteket är byggt för */
-    #gantt { background:#fff; color:#17302b; color-scheme:light; border-radius:6px; overflow:auto; }
+    button, input { font:inherit; padding:.3rem .5rem; }
+    .scroll { overflow-x:auto; margin-top:1.5rem; }
+    th { text-align:left; }
   </style>
 </head>
 <body>
   <h1>Planering 2027</h1>
   <nav>
-    <button data-view="Day" aria-pressed="false">Dag</button>
-    <button data-view="Week" aria-pressed="true">Vecka</button>
-    <button data-view="Month" aria-pressed="false">Månad</button>
+    <button data-view="Day">Dag</button>
+    <button data-view="Week">Vecka</button>
+    <button data-view="Month">Månad</button>
   </nav>
   <div id="gantt"></div>
 
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Aktivitet</th><th>Start</th><th>Slut</th><th>Klart %</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <p><button id="add">Lägg till aktivitet</button></p>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/1.2.0/frappe-gantt.umd.min.js"></script>
   <script>
-    // Ändra här: en rad per aktivitet. Datum skrivs ÅÅÅÅ-MM-DD.
-    // "dependencies" är id på den aktivitet som måste bli klar först.
-    const tasks = [
-      { id: "behov",    name: "Behovsinventering", start: "2027-01-11", end: "2027-01-22", progress: 30 },
-      { id: "offert",   name: "Offertförfrågan",   start: "2027-01-25", end: "2027-02-12", progress: 0, dependencies: "behov" },
-      { id: "bestall",  name: "Beställning",       start: "2027-02-15", end: "2027-02-19", progress: 0, dependencies: "offert" },
+    let tasks = [
+      { id: "behov",    name: "Behovsinventering",     start: "2027-01-11", end: "2027-01-22", progress: 30 },
+      { id: "offert",   name: "Offertförfrågan",       start: "2027-01-25", end: "2027-02-12", progress: 0, dependencies: "behov" },
+      { id: "bestall",  name: "Beställning",           start: "2027-02-15", end: "2027-02-19", progress: 0, dependencies: "offert" },
       { id: "leverans", name: "Leverans och kontroll", start: "2027-03-15", end: "2027-03-26", progress: 0, dependencies: "bestall" }
     ];
+    try {
+      const saved = JSON.parse(localStorage.getItem("gantt-tasks"));
+      if (saved && saved.length) tasks = saved;
+    } catch (e) {}
 
-    const gantt = new Gantt("#gantt", tasks, {
+    const save = () => { try { localStorage.setItem("gantt-tasks", JSON.stringify(tasks)); } catch (e) {} };
+    const copy = () => tasks.map(t => ({ ...t }));
+    const day = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+
+    const gantt = new Gantt("#gantt", copy(), {
       view_mode: "Week",
       language: "sv",
-      today_button: false
+      today_button: false,
+      on_date_change: (task, start, end) => update(task.id, { start: day(start), end: day(end) }),
+      on_progress_change: (task, progress) => update(task.id, { progress: Math.round(progress) })
     });
 
-    const buttons = document.querySelectorAll("button[data-view]");
-    buttons.forEach(button => button.addEventListener("click", () => {
-      gantt.change_view_mode(button.dataset.view);
-      buttons.forEach(b => b.setAttribute("aria-pressed", b === button));
-    }));
+    function update(id, changes) {
+      Object.assign(tasks.find(t => t.id === id), changes);
+      save();
+      drawTable();
+    }
+
+    function redraw() {
+      save();
+      drawTable();
+      gantt.refresh(copy());
+    }
+
+    function drawTable() {
+      const body = document.getElementById("rows");
+      body.innerHTML = "";
+      tasks.forEach(task => {
+        const row = body.insertRow();
+        [["name", "text"], ["start", "date"], ["end", "date"], ["progress", "number"]].forEach(([key, type]) => {
+          const input = document.createElement("input");
+          input.type = type;
+          input.value = task[key];
+          input.setAttribute("aria-label", key);
+          if (type === "number") { input.min = 0; input.max = 100; }
+          input.onchange = () => {
+            if (input.value === "") return drawTable();
+            task[key] = type === "number" ? Math.min(100, Math.max(0, Number(input.value))) : input.value;
+            if (task.end < task.start) task.end = task.start;
+            redraw();
+          };
+          row.insertCell().append(input);
+        });
+        const remove = document.createElement("button");
+        remove.textContent = "Ta bort";
+        remove.disabled = tasks.length === 1;
+        remove.onclick = () => {
+          tasks = tasks.filter(t => t.id !== task.id);
+          tasks.forEach(t => {
+            if (String(t.dependencies) === task.id) delete t.dependencies;
+          });
+          redraw();
+        };
+        row.insertCell().append(remove);
+      });
+    }
+
+    document.getElementById("add").onclick = () => {
+      const today = day(new Date());
+      tasks.push({ id: "t" + Date.now(), name: "Ny aktivitet", start: today, end: today, progress: 0 });
+      redraw();
+    };
+    document.querySelectorAll("button[data-view]").forEach(b => b.onclick = () => gantt.change_view_mode(b.dataset.view));
+
+    drawTable();
   </script>
 </body>
 </html>
