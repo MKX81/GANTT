@@ -19,6 +19,10 @@
       --g-actions-background:#f3f3f3; --g-popup-actions:#ebeff2; --g-weekend-highlight-color:#eee;
       color-scheme:light;
     }
+    button { background:#1f6f5f; color:#fff; border:none; border-radius:6px; padding:.5rem 1rem; cursor:pointer; }
+    button:hover { background:#17564a; }
+    button:disabled { opacity:.4; cursor:default; }
+    select { font:inherit; padding:.3rem .5rem; }
   </style>
 </head>
 <body>
@@ -54,7 +58,10 @@
     } catch (e) {}
 
     const save = () => { try { localStorage.setItem("gantt-tasks", JSON.stringify(tasks)); } catch (e) {} };
-    const defaultColor = "#cfe5df";
+    // Ändra eller lägg till färger här: [namn, färgkod]
+    const colors = [["Grön", "#cfe5df"], ["Blå", "#bfd7f5"], ["Gul", "#fbe7a1"],
+                    ["Röd", "#f5c2bd"], ["Lila", "#dccbf0"], ["Grå", "#d9d9d9"]];
+    const defaultColor = colors[0][1];
     // Samma färg men mörkare, för den del som är klar
     const darker = hex => "#" + hex.slice(1).match(/../g)
       .map(c => Math.round(parseInt(c, 16) * 0.7).toString(16).padStart(2, "0")).join("");
@@ -121,8 +128,9 @@
       tasks.forEach(task => {
         const row = body.insertRow();
         [["name", "text"], ["start", "date"], ["end", "date"], ["progress", "number"], ["color", "color"]].forEach(([key, type]) => {
-          const input = document.createElement("input");
-          input.type = type;
+          const input = document.createElement(key === "color" ? "select" : "input");
+          if (key === "color") colors.forEach(([name, hex]) => input.add(new Option(name, hex)));
+          else input.type = type;
           input.value = key === "color" ? task.color || defaultColor : task[key];
           input.setAttribute("aria-label", key);
           if (type === "number") { input.min = 0; input.max = 100; }
